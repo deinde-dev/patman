@@ -13,6 +13,9 @@ Added
 - ``patman review --follows`` adds a series as a new version of a series
   you reviewed, given by its ID or name, for when its title has changed
   and it was not sent with b4, so that patman cannot tell.
+- 'New version' on the review page of ``patman serve`` reviews a new
+  version of the series which patman cannot tell is one, adding it to the
+  series.
 - ``patman review --scan`` finds new versions of the series you reviewed
   on a list on lore, as well as on patchwork. An upstream with no feed
   cannot be scanned.

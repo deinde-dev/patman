@@ -1630,6 +1630,19 @@ async function viewReview(id, wantVer) {
     refreshJobCount();
     location.hash = `#/jobs/${job.id}`;
   };
+  // Review a new version which patman cannot tell belongs to this series, e.g.
+  // since its title has changed, adding it here
+  const reviewNew = async (context, _index, target) => {
+    const job = await api('review', { json: { target, ups: ser.upstream, drafts: true,
+                                              follows: id, context,
+                                              name: ser.desc || ser.name } });
+    refreshJobCount();
+    location.hash = `#/jobs/${job.id}`;
+  };
+  const [newBtn, newBox] = reviewButton(
+    'New version', 'btn light small',
+    'Review a new version of this series which is not listed as one, e.g. since its ' +
+    'title has changed, adding it here', reviewNew, false, true);
   const [tryBtn, tryBox] = sv.link ? tryButton(sv.link, ser.upstream, sv.review_branch,
                                                sv.review_name)
                                    : [null, null];
@@ -1659,6 +1672,7 @@ async function viewReview(id, wantVer) {
                                   'Send the Gmail drafts of the reviews, first drafting again ' +
                                   'any which are out of date'),
       againBtn,
+      newBtn,
       tryBtn,
       sv.reviews.length > 0 && ctxBtn,
       h('button', { class: 'btn light small', onclick: () => setHidden(id, !ser.hidden),
@@ -1682,7 +1696,7 @@ async function viewReview(id, wantVer) {
         h('span', {}, `v${sv.version}`),
         ser.upstream && h('span', {}, ser.upstream),
         sv.link && h('span', {}, `series ${sv.link}`)),
-      actions, sv.link && againBox, tryBox),
+      actions, sv.link && againBox, sv.link && newBox, tryBox),
     reviseAll,
     tabs,
     sv.notes && h('div', { class: 'section' }, 'Notes'),
@@ -1766,15 +1780,19 @@ function tryButton(link, ups, branch, name) {
 }
 
 // A button which opens a form to start a review, asking for any context to
-// give the agent, e.g. 'this is an RFC, so ignore style', and with 'pick', the
-// patches to review. 'start(context, index)' starts it, where index is e.g.
-// '1,3-5' or '4-', or '' for all, throwing an error to show if it cannot.
-// Returns the button and the box which holds the form, to go below the row of
-// buttons
-function reviewButton(label, cls, tip, start, pick = false) {
+// give the agent, e.g. 'this is an RFC, so ignore style', with 'pick', the
+// patches to review, and with 'ask', the series to review. 'start(context,
+// index, target)' starts it, where index is e.g. '1,3-5' or '4-', or '' for
+// all, throwing an error to show if it cannot. Returns the button and the box
+// which holds the form, to go below the row of buttons
+function reviewButton(label, cls, tip, start, pick = false, ask = false) {
   const box = h('div', {});
   const btn = h('button', { class: cls, title: tip, onclick: () => {
     btn.disabled = true;
+    const target = ask && h('input', {
+      type: 'text', placeholder: 'Link to the series on lore or patchwork, or its Message-ID',
+      title: 'The series to review, as a link to it on lore or patchwork, its Message-ID ' +
+             'or its patchwork ID' });
     const text = h('textarea', { class: 'note', spellcheck: 'true',
                                  placeholder: 'Context for the agent (optional), e.g. ' +
                                               'this is an RFC, so ignore style' });
@@ -1788,22 +1806,27 @@ function reviewButton(label, cls, tip, start, pick = false) {
       btn.disabled = false;
     };
     const go = h('button', { class: 'btn small', title: tip, onclick: async () => {
+      if (target && !target.value.trim()) {
+        msg.textContent = 'Please give the series to review';
+        return;
+      }
       go.disabled = true;
       msg.textContent = '';
       try {
-        await start(text.value.trim(), index ? index.value.trim() : '');
+        await start(text.value.trim(), index ? index.value.trim() : '',
+                    target ? target.value.trim() : '');
         close();
       } catch (err) {
         msg.textContent = err.message;
         go.disabled = false;
       }
     } }, 'Start the review');
-    fill(box, h('div', { class: 'form' }, text, index,
+    fill(box, h('div', { class: 'form' }, target, text, index,
       h('div', { class: 'actions' }, go,
         h('button', { class: 'btn light small', onclick: close,
                       title: 'Close this without starting a review' }, 'Cancel')),
       msg));
-    text.focus();
+    (target || text).focus();
   } }, label);
   return [btn, box];
 }

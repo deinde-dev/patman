@@ -610,7 +610,8 @@ it is a new version, so give the earlier review series, by its ID or name::
     patman review -s 20261113210918.356261-1-dianders@chromium.org --follows 1
 
 The series then takes the new title, so that later versions which keep it
-are found as usual.
+are found as usual. On the review page of ``patman serve``, 'New version'
+does the same.
 
 Each patch is given its latest review from any earlier version, matched by
 subject, since patches are often added, dropped or moved between versions,
