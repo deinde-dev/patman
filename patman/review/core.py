@@ -607,7 +607,7 @@ def _show_reviews(reviews, series_data):
 
 # pylint: disable-next=R0913
 def _register_series(cser, clean_name, version, link, series_data,
-                     upstream=None, on_lore=False):
+                     upstream=None, on_lore=False, follows=None):
     """Register a series in the database for review
 
     Creates or finds the series record, adds a ser_ver entry and pcommit
@@ -622,9 +622,15 @@ def _register_series(cser, clean_name, version, link, series_data,
         upstream (str or None): Upstream name for branch naming
         on_lore (bool): True if the series comes from a list on lore, so
             its patches and cover letter are known by 'lore:<msgid>'
+        follows (str or None): ID or name of the review series to add this
+            version to, or None to find it by the series' title
 
     Returns:
         tuple or None: (series_id, svid) or None if already reviewed
+
+    Raises:
+        ValueError: The series to follow does not exist, or already has
+            this version
     """
     existing = cser.db.series_find_by_link(link)
     if existing:
@@ -636,7 +642,14 @@ def _register_series(cser, clean_name, version, link, series_data,
     # would linger uncommitted and be flushed by the next unrelated
     # commit() as an orphan -- a series with no ser_ver row
     try:
-        prev = lookup.find_earlier(cser.db, series_data, clean_name)
+        if follows:
+            prev = lookup.find_follows(cser.db, follows, version)
+
+            # Later versions are likely to keep the new title, so use it to
+            # find them
+            cser.db.series_set_desc(prev[0], clean_name)
+        else:
+            prev = lookup.find_earlier(cser.db, series_data, clean_name)
         if prev:
             series_id, db_name, prev_version = prev
             tout.notice(f"Previously reviewed '{db_name}' v{prev_version};"
@@ -817,7 +830,8 @@ def _find_or_register(ctx, args, clean_name, link):
     result = _register_series(
         ctx.cser, clean_name, ctx.version, link, ctx.series_data,
         upstream=ups, on_lore=(isinstance(ctx.pwork, lorelist.LoreList) or
-                               '@' in str(link)))
+                               '@' in str(link)),
+        follows=getattr(args, 'follows', None))
     if result is not None:
         return result
 

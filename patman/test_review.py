@@ -583,6 +583,31 @@ class TestReview(CseriesTester):
         # The new version shows the series again
         self.assertEqual(set(), cser.db.series_get_hidden())
 
+    def test_review_follows(self):
+        """A new version with a different title can follow an earlier one"""
+        cser = self.get_cser()
+        pwork = self._review_pwork()
+        with self._mock_review():
+            with terminal.capture() as _:
+                self.run_review('-s', str(self.REVIEW_LINK), pwork=pwork)
+        self.db_open()
+        series_id = cser.db.series_find_by_link(str(self.REVIEW_LINK))[0]
+
+        # The title has changed, as far as patman can tell
+        cser.db.series_set_desc(series_id, 'Something else')
+        cser.commit()
+        self.db_close()
+
+        with self._mock_review():
+            with terminal.capture() as (out, _):
+                self.run_review('-s', str(self.REVIEW_LINK_V2), '--follows',
+                                str(series_id), pwork=pwork)
+        self.assertIn('Previously reviewed', out.getvalue())
+        self.db_open()
+        self.assertEqual(
+            (series_id, 2),
+            cser.db.series_find_by_link(str(self.REVIEW_LINK_V2))[::2])
+
     def test_review_title_search(self):
         """Test searching for a series by title"""
         cser = self.get_cser()
@@ -3342,6 +3367,49 @@ class TestReview(CseriesTester):
         self.assertEqual(
             (v1[0], 3), review.lookup.find_earlier(db, data(4),
                                                    'spi: Something else')[::2])
+
+    def test_register_series_follows(self):
+        """A new version can be added to a review series whose title differs"""
+        cser = self.get_cser()
+        db = cser.db
+        series_data = {'patches': [{'id': 1, 'name': 'x'}],
+                       'cover_letter': None}
+        review.core._register_series(cser, 'arm64: Add fit images', 1, '500',
+                                     series_data)
+        series_id, name = db.series_find_by_link('500')[:2]
+
+        # By its title alone, v2 is a series of its own
+        self.assertIsNone(review.lookup.find_earlier(
+            db, series_data, 'arm64: Add FIT configurations'))
+
+        # The series to follow must exist and not have the version already
+        for follows, version, msg in (
+                ('99', 2, "No reviewed series '99'"),
+                ('other', 2, "No reviewed series 'other'"),
+                (str(series_id), 1,
+                 f"Reviewed series '{name}' already has v1")):
+            with self.assertRaises(ValueError) as exc:
+                review.core._register_series(
+                    cser, 'arm64: Add FIT configurations', version, '501',
+                    series_data, follows=follows)
+            self.assertEqual(msg, str(exc.exception))
+        self.assertIsNone(db.series_find_by_link('501'))
+
+        # Following it by ID or name adds the version to it, and keeps the
+        # new title, so that later versions are found by it
+        with terminal.capture() as (out, _):
+            review.core._register_series(
+                cser, 'arm64: Add FIT configurations', 2, '501', series_data,
+                follows=str(series_id))
+        self.assertIn(f"Previously reviewed '{name}' v1; adding v2",
+                      out.getvalue())
+        self.assertEqual(series_id, db.series_find_by_link('501')[0])
+        self.assertEqual((series_id, name, 2), review.lookup.find_earlier(
+            db, series_data, 'arm64: Add FIT configurations'))
+        review.core._register_series(
+            cser, 'arm64: Add FIT images', 3, '502', series_data,
+            follows=name)
+        self.assertEqual(series_id, db.series_find_by_link('502')[0])
 
     def test_register_series_lore(self):
         """A patch taken from lore is recorded with no patchwork ID"""
