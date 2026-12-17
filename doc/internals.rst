@@ -110,8 +110,8 @@ The web server
     - ``info``: the information which the page shows, read from the database
     - ``params``: checking requests and turning them into ``patman review``
       arguments
-    - ``jobs``: running the jobs which the page starts, one at a time, and
-      resuming them after a restart
+    - ``jobs``: running the jobs which the page starts, one at a time apart
+      from reviews and scans, and resuming them after a restart
 
     :doc:`serve-protocol` describes the API
 ``web/``

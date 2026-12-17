@@ -39,6 +39,10 @@ Fixed
   needs patchwork or lore, such as 'Scan for new versions' on the page,
   says so and how to choose one, rather than that the patchwork project is
   not configured.
+- 'Scan for new versions' on the page runs alongside other jobs, like a
+  review, rather than holding up sending reviews until it has finished
+  reviewing every new version it finds. A second scan is refused while
+  one is running.
 
 0.8.0 - 2026-11-10
 ------------------

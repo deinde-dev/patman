@@ -86,6 +86,9 @@ FETCH_MAX_AGE = 60 * 60
 # shows the branches as they are, and the fetch carries on
 FETCH_WAIT = 20
 
+# Title of the job which scans for new versions to review
+SCAN_TITLE = 'Scan for new versions'
+
 
 # Arguments of 'patman review' which act on stored reviews rather than review
 # a series
@@ -1830,10 +1833,21 @@ class Server(jobs.JobRunner):
 
         Return:
             web.Response: Job state, with status 202
+
+        Raises:
+            JobBusyError: A scan is already waiting or running
         """
         data = await self._read_json(request)
+        for job in self._jobs.values():
+            if job.active and job.state['title'] == SCAN_TITLE:
+                raise jobs.JobBusyError(
+                    f'Job {job.idnum} is already scanning for new versions')
         args = ['--scan'] + (['-d'] if data.get('drafts') else [])
-        return self._review_job('Scan for new versions', *args)
+
+        # The scan spends most of its time reviewing the new versions, each in
+        # its own worktree, so it runs alongside other jobs, like a review.
+        # Otherwise it holds up sending reviews until it finishes
+        return self._review_job(SCAN_TITLE, *args, parallel=True)
 
     # pylint: disable-next=R0913,R0917
     def _respond_job(self, idnum, version, seq, comment_id, note=None):
