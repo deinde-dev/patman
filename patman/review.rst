@@ -604,6 +604,15 @@ series sent with b4, whose title may change between versions, by the name
 of its change-id, which is in the Message-ID of each patch. The inbox finds
 your review of an earlier version in the same way.
 
+If the title of a series not sent with b4 changes, patman cannot tell that
+it is a new version, so give the earlier review series, by its ID or name::
+
+    patman review -s 20261113210918.356261-1-dianders@chromium.org --follows 1
+
+The series then takes the new title, so that later versions which keep it
+are found as usual. On the review page of ``patman serve``, 'New version'
+does the same.
+
 Each patch is given its latest review from any earlier version, matched by
 subject, since patches are often added, dropped or moved between versions,
 or to the closest subject if it changed a little. A patch which is new has

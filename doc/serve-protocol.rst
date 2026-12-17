@@ -562,6 +562,8 @@ Review a series, or part of one. The body has one of ``target``, ``patch`` and
 - ``force`` (bool): review the series again
 - ``context`` (str): notes for the agent, e.g. ``this is an RFC``, passed with
   ``-c``
+- ``follows`` (int): ID of the reviewed series which this is a new version of,
+  for when its title has changed, passed with ``--follows``
 - ``name`` (str): name of the series, to show with the job until the review
   has recorded the series
 

@@ -1093,6 +1093,10 @@ def add_review_subparser(subparsers):
         '-f', '--force', action='store_true',
         help='Force re-review even if the series was already reviewed')
     review.add_argument(
+        '--follows', type=str, metavar='SERIES',
+        help='Add the series as a new version of this reviewed series, given '
+             'by its ID or name, e.g. when its title has changed')
+    review.add_argument(
         '--any-author', action='store_true',
         help='Review the series even if you sent it')
     review.add_argument(

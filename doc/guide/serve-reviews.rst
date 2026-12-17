@@ -157,6 +157,14 @@ finishes, 'Reviews' goes to the reviews:
    :width: 660px
    :alt: The review job, finished, with its output
 
+patman knows a new version as one by its title, or by its b4 change-id. If
+the title changes and the series was not sent with b4, the new version shows
+up as a series of its own, with no earlier review. Instead of reviewing it
+from the inbox, open your review of the earlier version, tap 'New version' and
+give the new version's link on lore or patchwork, or its Message-ID. The
+review is then added to that series (``--follows``), so the agent sees your
+earlier review.
+
 Reading the reviews
 -------------------
 

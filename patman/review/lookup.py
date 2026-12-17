@@ -367,6 +367,39 @@ def find_earlier(db, series_data, clean_name):
     return None
 
 
+def find_follows(db, follows, version):
+    """Find the review series which a version is to be added to
+
+    This is for a new version whose title has changed, so that
+    find_earlier() cannot find the series it belongs to
+
+    Args:
+        db (Database): Database holding the reviews
+        follows (str): ID or name of the review series
+        version (int): Version which is to be added
+
+    Returns:
+        tuple: (series_id, name, max_version)
+
+    Raises:
+        ValueError: There is no such review series, or it already has the
+            version
+    """
+    found = None
+    for ser in db.series_get_dict(include_archived=True,
+                                  reviews_only=True).values():
+        if str(ser.idnum) == str(follows) or ser.name == follows:
+            found = db.series_get_review(ser.idnum)
+    if not found:
+        raise ValueError(f"No reviewed series '{follows}'")
+    series_id, name, _ = found
+    try:
+        db.ser_ver_get_for_series(series_id, version)
+    except ValueError:
+        return found
+    raise ValueError(f"Reviewed series '{name}' already has v{version}")
+
+
 def make_review_name(link, upstream=None):
     """Build a series name for a review branch
 
