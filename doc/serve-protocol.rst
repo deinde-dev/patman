@@ -571,7 +571,8 @@ A series which is already being reviewed gives status 409.
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Look for new versions of reviewed series and review them (``patman review
---scan``). The body may have ``drafts`` (bool) to create Gmail drafts.
+--scan``). The body may have ``drafts`` (bool) to create Gmail drafts. Only one
+scan runs at a time, so this gives status 409 if one is queued or running.
 
 ``POST /api/reviews/<id>/redraft``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -776,9 +777,11 @@ Jobs
 ----
 
 Jobs run one at a time, in the order they are started, since they may all write
-to the database. Each command runs in the git tree, in a process group of its
-own, with no input. The server remembers the 20 most recent jobs, along with
-any which have not finished.
+to the database. The exceptions are reviews of a series and the scan for new
+versions, which review in worktrees of their own: up to five of these run at
+once, alongside the other jobs. Each command runs in the git tree, in a process
+group of its own, with no input. The server remembers the 20 most recent jobs,
+along with any which have not finished.
 
 ``GET /api/jobs``
 ~~~~~~~~~~~~~~~~~

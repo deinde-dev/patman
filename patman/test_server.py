@@ -1790,13 +1790,14 @@ class TestWebServer(unittest.TestCase, TestCommon):
 
         async def _go():
             async with TestClient(TestServer(srv.make_app())) as client:
-                for target in ('1', '2', '3'):
+                for target in ('1', '2'):
                     await client.post('/api/review', json={'target': target})
                 await client.post('/api/review/scan', json={})
-                first, second, third, scan = (srv.get_job(num)
+                await client.post('/api/review', json={'target': '3'})
+                first, second, scan, third = (srv.get_job(num)
                                               for num in (1, 2, 3, 4))
 
-                # Two reviews run at once, along with the scan
+                # The scan counts as one of the jobs which run at once
                 while not (first.state['running'] and
                            second.state['running'] and
                            scan.state['running']):
@@ -1807,7 +1808,7 @@ class TestWebServer(unittest.TestCase, TestCommon):
                     await asyncio.sleep(0.01)
                 return waiting
 
-        srv = self.make_server(max_parallel=2)
+        srv = self.make_server(max_parallel=3)
         srv.get_patman_cmd = lambda *args: [
             'sh', '-c', f'echo started; while [ ! -e {flag} ]; do sleep 0.01; '
                         'done']
@@ -1819,18 +1820,50 @@ class TestWebServer(unittest.TestCase, TestCommon):
         self.assertEqual([True] * 4, [job.state['results'][0]['returncode'] == 0
                                       for job in srv.get_jobs()])
 
-    def test_cancel_queued_job(self):
-        """A job which is waiting for another can be cancelled"""
-        srv = self.make_server()
-        cmds = iter([['sh', '-c', 'echo busy; sleep 10'], ['echo', 'never']])
-        srv.get_patman_cmd = lambda *args: next(cmds)
+    def test_scan_alongside(self):
+        """A scan runs alongside other jobs, but only one scan at a time"""
+        series_id, _ = self.add_series('rev', 'Somebody else',
+                                       {1: [('a', 'new', 5, 0)]}, ups='us',
+                                       source='review')
+        flag = os.path.join(self.tmpdir, 'flag')
 
         async def _go():
             async with TestClient(TestServer(srv.make_app())) as client:
-                # Scans run one at a time, unlike reviews
                 await client.post('/api/review/scan', json={})
-                await client.post('/api/review/scan', json={})
-                first, second = srv.get_job(1), srv.get_job(2)
+                again = await client.post('/api/review/scan', json={})
+                await client.post(f'/api/reviews/{series_id}/redraft',
+                                  json={})
+                scan, redraft = srv.get_job(1), srv.get_job(2)
+
+                # The redraft finishes while the scan is still running
+                while redraft.active:
+                    await asyncio.sleep(0.01)
+                running = scan.state['running']
+                tools.write_file(flag, b'')
+                while scan.active:
+                    await asyncio.sleep(0.01)
+                return again.status, running
+
+        srv = self.make_server()
+        srv.get_patman_cmd = lambda *args: (
+            ['sh', '-c', f'while [ ! -e {flag} ]; do sleep 0.01; done']
+            if '--scan' in args else ['echo', *args])
+        loop = asyncio.new_event_loop()
+        try:
+            self.assertEqual((409, True), loop.run_until_complete(_go()))
+        finally:
+            loop.close()
+
+    def test_cancel_queued_job(self):
+        """A job which is waiting for another can be cancelled"""
+        srv = self.make_server()
+
+        async def _go():
+            async with TestClient(TestServer(srv.make_app())) as client:
+                # Jobs other than reviews and scans run one at a time
+                first = srv.add_job('gather', 'First',
+                                    [['sh', '-c', 'echo busy; sleep 10']])
+                second = srv.add_job('gather', 'Second', [['echo', 'never']])
                 while not first.state['results'] or \
                         not first.state['results'][0]['output']:
                     await asyncio.sleep(0.01)
