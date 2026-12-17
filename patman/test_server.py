@@ -1202,6 +1202,10 @@ class TestWebServer(unittest.TestCase, TestCommon):
         self.assertEqual(['-s', '1'], parse({'target': '1', 'context': ' '},
                                             ups)[0])
 
+        # A new version may follow a reviewed series with another title
+        self.assertEqual(['-s', 'c@x', '--follows', '7'],
+                         parse({'target': 'c@x', 'follows': 7}, ups)[0])
+
         for data, msg in (
                 ({}, 'Please give a series'),
                 ({'target': 'fred'}, 'Cannot find a series'),
@@ -1211,7 +1215,8 @@ class TestWebServer(unittest.TestCase, TestCommon):
                 ({'target': '1', 'ups': 'zz'}, "Unknown upstream 'zz'"),
                 ({'patch': 'x'}, "Invalid patch 'x'"),
                 ({'patch': True}, "Invalid patch 'True'"),
-                ({'target': '1', 'context': 3}, 'Invalid context')):
+                ({'target': '1', 'context': 3}, 'Invalid context'),
+                ({'target': '1', 'follows': 'x'}, "Invalid follows 'x'")):
             with self.assertRaises(ValueError) as exc:
                 parse(data, ups)
             self.assertIn(msg, str(exc.exception))

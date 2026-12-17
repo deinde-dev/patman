@@ -226,6 +226,8 @@ def parse_review_req(data, upstreams):
         drafts (bool): Create Gmail drafts for the reviews
         force (bool): Review again, even if already reviewed
         context (str): Notes for the review agent, e.g. 'this is an RFC'
+        follows (int): ID of the reviewed series which this is a new version
+            of, for when its title has changed
 
     Args:
         data (dict): Request
@@ -295,4 +297,7 @@ def parse_review_req(data, upstreams):
         raise BadRequest('Invalid context')
     if (context or '').strip():
         args += ['-c', context.strip()]
+    follows = get_int(data, 'follows')
+    if follows:
+        args += ['--follows', str(follows)]
     return args, f'Review {desc}'
