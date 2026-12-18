@@ -13,6 +13,9 @@ Added
 - ``patman maint prs`` lists the open pull requests on GitHub and merge
   requests on GitLab, in the repos which the ``github`` and ``gitlab``
   settings give, noting any which are on the push branch already.
+- ``patman maint apply --pr`` applies a pull request from GitHub, and
+  ``--mr`` a merge request from GitLab, adding your sign-off to each commit
+  and a ``Link:`` to the request to the last, as ``pr_trailers_end`` says.
 - ``patman review --follows`` adds a series as a new version of a series
   you reviewed, given by its ID or name, for when its title has changed
   and it was not sent with b4, so that patman cannot tell.

@@ -2,13 +2,18 @@
 #
 # Copyright 2026 Simon Glass <sjg@chromium.org>
 #
-"""Apply a series from the mailing list, as the project's rules say
+"""Apply a series from the mailing list, or a pull or merge request, as the
+project's rules say
 
 'patman maint apply <link>' reads a series from its thread on lore, adds the
 review tags given in reply to it, then the trailers which the rules say each
 patch ends with, e.g. its Message-ID and the maintainer's sign-off, and
 applies it to the push branch, e.g. 'main-push', which it creates from the
 upstream branch if needed.
+
+'patman maint apply --pr <num>' does the same for a pull request on GitHub,
+and '--mr' for a merge request on GitLab, adding a Link: to the request to
+its last commit rather than a Message-ID: to each.
 
 The patches are applied in a temporary worktree, so that the tree you are
 working in is not touched. If the push branch is checked out somewhere, they
@@ -32,6 +37,7 @@ from patman import cseries
 from patman import lore
 from patman import lorelist
 from patman import maint
+from patman import maint_pr
 from patman import status
 from patman.review import common
 
@@ -617,6 +623,160 @@ def apply_series(rules, llist, link, patches=None, force=False,
     print()
     ret = maint.do_audit(rules, git_dir=git_dir)
     print(f'{_count(sel, data)} applied to {rules.branch}')
+    return ret
+
+
+def request_trailers(rules, url, authors):
+    """Get the trailers which each commit of a request ends with
+
+    Each commit ends with your sign-off, unless it is your own and the rules
+    say you do not sign off your own; the last ends with the trailers which
+    'pr_trailers_end' gives, such as a Link: to the request
+
+    Args:
+        rules (Rules): Rules to use
+        url (str): Page of the request
+        authors (list of str): Email address of the author of each commit,
+            oldest first
+
+    Return:
+        list of list of str: Trailers for each commit
+    """
+    out = []
+    for idx, email in enumerate(authors):
+        last = idx == len(authors) - 1
+        own = maint.email_of(email) == maint.email_of(rules.signoff)
+        trailers = []
+        for kind in rules.pr_trailers_end if last else ['signoff']:
+            if kind == 'link':
+                trailers.append(f'Link: {url}')
+            elif kind == 'signoff' and (not own or rules.signoff_own):
+                trailers.append(f'Signed-off-by: {rules.signoff}')
+        out.append(trailers)
+    return out
+
+
+def _upstream_has(rules, url, git_dir):
+    """Check if a request is upstream already, by its Link: trailer
+
+    Args:
+        rules (Rules): Rules to use
+        url (str): Page of the request
+        git_dir (str or None): Directory of the git repo, or None for the
+            current one
+
+    Return:
+        bool: True if a commit upstream links to it
+    """
+    return bool(command.output(
+        'git', 'log', '-1', '--format=%h', '--fixed-strings',
+        f'--grep=Link: {url}', rules.upstream, cwd=git_dir).strip())
+
+
+# pylint: disable-next=R0913,R0917
+def _check_request(rules, req, url, force, redo, git_dir):
+    """Check whether a request is to be applied
+
+    Args:
+        rules (Rules): Rules to use
+        req (Request): The request
+        url (str): Its page
+        force (bool): True to apply it even if it is not open
+        redo (bool): True to apply it even if it is on the push branch
+        git_dir (str or None): Directory of the git repo, or None for the
+            current one
+
+    Return:
+        int or None: Exit code if it is not to be applied, else None
+    """
+    if req.state != 'open' and not force:
+        print(f'It is {req.state}: use -f to apply it anyway')
+        return 1
+    if _upstream_has(rules, url, git_dir):
+        print(f'It is in {rules.upstream} already')
+        return 0
+    if url in maint_pr.queued(rules, git_dir) and not redo:
+        print(f'It is on {rules.push_branch} already; use -R to start '
+              f'{rules.push_branch} again and apply it')
+        return 0
+    return None
+
+
+# pylint: disable-next=R0911,R0913,R0914,R0917
+def apply_request(rules, place, force=False, dry_run=False, git_dir=None,
+                  redo=False, fetch=True):
+    """Apply a pull or merge request to the push branch, then check it
+
+    The commits are applied in order onto the push branch, as a rebase
+    would, each with the trailers which the rules give
+
+    Args:
+        rules (Rules): Rules to use
+        place (tuple): (system, repo, num), as from maint_pr.find()
+        force (bool): True to apply a request which is not open
+        dry_run (bool): True to say what would be applied, without applying
+            it
+        git_dir (str or None): Directory of the git repo, or None for the
+            current one
+        redo (bool): True to start the push branch again from upstream
+            first, dropping what is on it, e.g. to apply a request again
+        fetch (bool): True to fetch the upstream remote first
+
+    Return:
+        int: 0 if it was applied and all is well, else 1
+    """
+    if fetch and not maint.fetch([rules.upstream.split('/', 1)[0]], git_dir):
+        return 1
+    req = maint_pr.get(*place)
+    url = maint_pr.link(*place)
+    print(f'{req.name}: {req.title}')
+    ret = _check_request(rules, req, url, force, redo, git_dir)
+    if ret is not None:
+        return ret
+
+    head = maint_pr.fetch(*place, git_dir=git_dir)
+    base = command.output('git', 'merge-base', rules.upstream, head,
+                          cwd=git_dir).strip()
+    span = f'{base}..{head}'
+    if command.output('git', 'rev-list', '--merges', span, cwd=git_dir).strip():
+        print('It has a merge commit, which patman does not apply: ask for '
+              'it to be rebased')
+        return 1
+    lines = command.output('git', 'log', '--reverse', '--format=%ae%x00%s',
+                           span, cwd=git_dir).splitlines()
+    if not lines:
+        print(f'It has no commits which are not in {rules.upstream}')
+        return 0
+    authors, subjects = zip(*(line.split('\0', 1) for line in lines))
+    trailers = request_trailers(rules, url, authors)
+    for idx, (subject, added) in enumerate(zip(subjects, trailers)):
+        print(f'  {idx + 1:2} {subject}')
+        for trailer in added:
+            print(f'       + {trailer}')
+    count = f"{len(lines)} commit{'s' if len(lines) > 1 else ''}"
+
+    old = (_restart if redo else _catch_up)(rules, dry_run, git_dir)
+    if dry_run:
+        print(f'Would apply {count} to {rules.push_branch}')
+        return 0
+    rules.branch = rules.push_branch
+    if not gitutil.ref_exists(f'refs/heads/{rules.branch}', git_dir):
+        command.run_one('git', 'branch', '--no-track', rules.branch,
+                        rules.upstream, cwd=git_dir)
+        tout.notice(f'Created {rules.branch} from {rules.upstream}')
+    mbox = command.run_one('git', 'format-patch', '--stdout', span,
+                           cwd=git_dir, capture=True, binary=True).stdout
+    problem = _apply_in_tree(rules.branch, mbox, trailers, git_dir)
+    if problem:
+        if old:
+            _set_branch(rules.branch, old, git_dir)
+        print(f'Cannot apply {req.name} to {rules.branch}, even with a '
+              'three-way merge, so nothing is applied; perhaps ask for a '
+              f'rebase:\n{problem}')
+        return 1
+    print()
+    ret = maint.do_audit(rules, git_dir=git_dir)
+    print(f'{count} applied to {rules.branch}')
     return ret
 
 

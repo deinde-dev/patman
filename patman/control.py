@@ -593,6 +593,12 @@ def do_maint(args):
             args.dry_run, getattr(args, 'gmail_account', None))
     if subcmd == 'apply':
         rules = maint.get_rules()
+        place = maint_pr.find(rules, args.link, args.pr, args.mr)
+        if place:
+            if args.patches:
+                raise ValueError('-P applies only to a series from the list')
+            return maint_apply.apply_request(rules, place, args.force,
+                                             args.dry_run, redo=args.redo)
         return maint_apply.apply_series(rules, maint_list(rules),
                                         maint_apply.find_link(args.link),
                                         args.patches, args.force,

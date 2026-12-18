@@ -9,7 +9,8 @@ on GitLab, rather than on the list. The [maint] section's 'github' and
 'gitlab' settings give the project's repos there.
 
 'patman maint prs' lists the open ones, using 'gh' for GitHub and GitLab's
-public API, so that no GitLab token is needed.
+public API, so that no GitLab token is needed. 'patman maint apply --pr' or
+'--mr' applies one (see maint_apply.apply_request()).
 """
 
 from dataclasses import dataclass
@@ -26,6 +27,9 @@ GITLAB_API = 'https://gitlab.com/api/v4'
 
 # What each system calls a request, and the prefix of its number
 KINDS = {'github': ('pull request', '#'), 'gitlab': ('merge request', '!')}
+
+# Name of each system
+NAMES = {'github': 'GitHub', 'gitlab': 'GitLab'}
 
 
 @dataclass
@@ -71,6 +75,81 @@ def link(system, repo, num):
     if system == 'github':
         return f'https://github.com/{repo}/pull/{num}'
     return f'https://gitlab.com/{repo}/-/merge_requests/{num}'
+
+
+def find(rules, spec=None, pr=None, mr=None):
+    """Work out which request is meant
+
+    Args:
+        rules (Rules): Rules, whose repos give the places
+        spec (str or None): Link to the request, or something else, e.g. the
+            Message-ID of a series
+        pr (int or None): Number of a pull request in the project's repo on
+            GitHub
+        mr (int or None): Number of a merge request in its repo on GitLab
+
+    Return:
+        tuple or None: (system, repo, num), or None if no request is meant
+
+    Raises:
+        ValueError: The project has no repo there, or the link is to a
+            request in another repo
+    """
+    if pr or mr:
+        system = 'github' if pr else 'gitlab'
+        repos = [repo for sys_name, repo in places(rules)
+                 if sys_name == system]
+        if not repos:
+            raise ValueError(f"No repo on {NAMES[system]}: set '{system}' in "
+                             'the [maint] settings')
+        return system, repos[0], pr or mr
+    match = maint.RE_ISSUE.match((spec or '').strip())
+    if not match or match['kind'] == 'issues':
+        return None
+    if f"{match['host']}/{match['repo']}".lower() not in rules.repos:
+        raise ValueError(f"'{spec}' is not in one of the project's repos, "
+                         "which the 'github' and 'gitlab' settings give")
+    return match['host'].removesuffix('.com'), match['repo'], int(match['num'])
+
+
+def fetch(system, repo, num, git_dir=None):
+    """Fetch the commits of a request
+
+    A remote for the repo is used if there is one, so that its URL and
+    credentials are used, else the repo's URL
+
+    Args:
+        system (str): 'github' or 'gitlab'
+        repo (str): Repo, e.g. 'dgibson/dtc'
+        num (int): Number of the request
+        git_dir (str or None): Directory of the git repo, or None for the
+            current one
+
+    Return:
+        str: Hash of the request's last commit
+    """
+    ref = (f'pull/{num}/head' if system == 'github' else
+           f'merge-requests/{num}/head')
+    command.run_one('git', 'fetch', '--quiet', fetch_url(system, repo, git_dir),
+                    ref, cwd=git_dir, capture=True, capture_stderr=True)
+    return command.output('git', 'rev-parse', 'FETCH_HEAD',
+                          cwd=git_dir).strip()
+
+
+def fetch_url(system, repo, git_dir=None):
+    """Get where to fetch a request from
+
+    Args:
+        system (str): 'github' or 'gitlab'
+        repo (str): Repo, e.g. 'dgibson/dtc'
+        git_dir (str or None): Directory of the git repo, or None for the
+            current one
+
+    Return:
+        str: Name of the remote for the repo, if there is one, else its URL
+    """
+    return (maint.find_remote(f'{system}.com/{repo}', git_dir) or
+            f'https://{system}.com/{repo}.git')
 
 
 def places(rules):

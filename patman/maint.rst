@@ -253,6 +253,31 @@ on the push branch already::
 It uses ``gh`` to read GitHub, so that must be logged in, and GitLab's public
 API, which needs no token.
 
+``patman maint apply --pr <num>`` applies a pull request to the push branch,
+and ``--mr <num>`` a merge request, as does a link to either. The commits are
+applied in order onto the push branch, as a rebase would, each with your
+sign-off; the last ends with the trailers which ``pr_trailers_end`` gives,
+such as a ``Link:`` to the request, which is how ``audit`` knows where the
+commits came from::
+
+    $ patman maint apply --pr 206
+    dgibson/dtc#206: README: Add openSUSE package install instructions
+       1 README: Add openSUSE package install instructions
+           + Signed-off-by: Simon Glass <sjg@chromium.org>
+       2 scripts: Install dependencies on openSUSE and SLES
+           + Link: https://github.com/dgibson/dtc/pull/206
+           + Signed-off-by: Simon Glass <sjg@chromium.org>
+
+    Checking 2 commits in us/main..main-push
+      ok   aa8fe687cb12 README: Add openSUSE package install instructions
+      ok   57f8f2d51e47 scripts: Install dependencies on openSUSE and SLES
+    2 commits applied to main-push
+
+The request is fetched from the remote for its repo, if there is one, else
+from its URL. A request which is not open is refused unless ``-f`` is given,
+as is one with a merge commit, which needs a rebase. ``-n`` and ``-R`` work as
+for a series.
+
 Thanking the submitters
 -----------------------
 
