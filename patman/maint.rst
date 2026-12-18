@@ -23,10 +23,12 @@ series, which is also the order of their names:
    deletes any drafts of the thanks left in Gmail and archives the series
    if it is yours
 
-Two more are needed only now and then, since other steps do their work:
+Three more are needed only now and then, since other steps do their work:
 
 - ``audit`` checks the commits against the rules, as ``apply``, ``ci`` and
   ``publish`` do, e.g. for patches applied some other way
+- ``prs`` lists the open pull requests on GitHub and merge requests on
+  GitLab
 - ``thanks`` drafts the thanks, as ``publish`` does, e.g. for a series which
   went upstream some other way, or to draft them again
 
@@ -233,6 +235,23 @@ pushing, however the patches were applied, e.g. with ``b4 am``::
 
 It exits with 1 if any commit has a problem, so a script can stop before
 pushing.
+
+Pull and merge requests
+-----------------------
+
+Some patches come as a pull request on GitHub or a merge request on GitLab,
+rather than on the list. ``patman maint prs`` lists the open ones in the
+repos which the ``github`` and ``gitlab`` settings give, noting any which are
+on the push branch already::
+
+    $ patman maint prs
+    github.com/dgibson/dtc: 2 open pull requests
+      #43    2026-11-08  marex            libfdt: Export a node function (on main-push)
+      #206   2026-12-04  Avinesh          README: Add openSUSE instructions
+    gitlab.com/dgibson/dtc: no open merge requests
+
+It uses ``gh`` to read GitHub, so that must be logged in, and GitLab's public
+API, which needs no token.
 
 Thanking the submitters
 -----------------------

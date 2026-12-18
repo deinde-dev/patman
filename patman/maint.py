@@ -491,7 +491,7 @@ def _link(value):
     return RE_ISSUE.match(value.strip())
 
 
-def _pr_link(rules, cmt):
+def pr_link(rules, cmt):
     """Get the link to the pull or merge request which a commit came from
 
     Args:
@@ -714,7 +714,7 @@ def check_commits(rules, commits, allow_merge=False):
             else:
                 results[cmt.hash] = []
             continue
-        if _pr_link(rules, cmt):
+        if pr_link(rules, cmt):
             for other in pending:
                 results[other.hash] = check_commit(rules, other, True)
             pending.clear()

@@ -10,6 +10,9 @@ Unreleased
 
 Added
 ~~~~~
+- ``patman maint prs`` lists the open pull requests on GitHub and merge
+  requests on GitLab, in the repos which the ``github`` and ``gitlab``
+  settings give, noting any which are on the push branch already.
 - ``patman review --follows`` adds a series as a new version of a series
   you reviewed, given by its ID or name, for when its title has changed
   and it was not sent with b4, so that patman cannot tell.

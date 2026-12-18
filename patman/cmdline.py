@@ -767,6 +767,12 @@ def add_maint_subparser(subparsers):
         help="Allow merge commits, when the 'history' setting is "
              "'prefer-linear'")
 
+    maint_subparsers.add_parser(
+        'prs', help='List the open pull and merge requests',
+        description="List the open pull requests on GitHub and merge requests "
+                    "on GitLab, in the repos which the 'github' and 'gitlab' "
+                    'settings give')
+
     thanks = maint_subparsers.add_parser(
         'thanks', help='Draft the thanks for a series; publish does this too',
         description='Draft the thanks for series which went upstream')

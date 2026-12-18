@@ -55,6 +55,7 @@ def run_patman():
         from patman import test_maint
         from patman import test_maint_apply
         from patman import test_maint_ci
+        from patman import test_maint_pr
         from patman import test_maint_thanks
         from patman import test_review
         from patman import test_send
@@ -83,7 +84,8 @@ def run_patman():
              test_snap.TestSnap,
              test_pwcache.TestPwCache, test_reqlog.TestReqLog, test_lore.TestLore,
              test_maint.TestMaint, test_maint_apply.TestMaintApply,
-             test_maint_ci.TestMaintCi, test_maint_thanks.TestMaintThanks,
+             test_maint_ci.TestMaintCi, test_maint_pr.TestMaintPr,
+             test_maint_thanks.TestMaintThanks,
              test_server.TestWebServer, test_suggest.TestSuggest,
              test_suggest_extra.TestSuggestExtra,
              test_command.TestRunInteractive])

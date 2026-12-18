@@ -35,6 +35,7 @@ from patman import maint
 from patman import maint_apply
 from patman import maint_ci
 from patman import maint_done
+from patman import maint_pr
 from patman import maint_thanks
 from patman import patchstream
 from patman import pwcache
@@ -578,6 +579,8 @@ def do_maint(args):
             rules, args.dry_run, args.yes,
             after=lambda old, new: _thank_published(args, rules, old, new),
             force=args.force)
+    if subcmd == 'prs':
+        return maint_pr.do_list(maint.get_rules())
     if subcmd == 'thanks':
         rules = maint.get_rules()
         return maint_thanks.thank(
