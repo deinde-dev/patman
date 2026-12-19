@@ -674,8 +674,14 @@ def add_maint_subparser(subparsers):
     apply.add_argument(
         'link', nargs='?',
         help='Message-ID of the cover letter or first patch, a link to it on '
-             "lore, or the name of one of your series (default: the current "
-             "branch's series)")
+             "lore, the name of one of your series (default: the current "
+             "branch's series), or a link to a pull or merge request")
+    apply.add_argument(
+        '--pr', type=int, metavar='NUM',
+        help="Apply this pull request from the project's repo on GitHub")
+    apply.add_argument(
+        '--mr', type=int, metavar='NUM',
+        help="Apply this merge request from the project's repo on GitLab")
     apply.add_argument(
         '-P', '--patches',
         help="Patches to apply, counting from 1, e.g. '1-3,5' or '4-' "
@@ -683,7 +689,7 @@ def add_maint_subparser(subparsers):
     apply.add_argument(
         '-f', '--force', action='store_true',
         help='Apply the series even if it is not complete, or there is a '
-             'newer version')
+             'newer version, or the request even if it is not open')
     apply.add_argument(
         '-n', '--dry-run', action='store_true',
         help='Show what would be applied, without applying it')
@@ -766,6 +772,12 @@ def add_maint_subparser(subparsers):
         '--allow-merge', action='store_true',
         help="Allow merge commits, when the 'history' setting is "
              "'prefer-linear'")
+
+    maint_subparsers.add_parser(
+        'prs', help='List the open pull and merge requests',
+        description="List the open pull requests on GitHub and merge requests "
+                    "on GitLab, in the repos which the 'github' and 'gitlab' "
+                    'settings give')
 
     thanks = maint_subparsers.add_parser(
         'thanks', help='Draft the thanks for a series; publish does this too',

@@ -23,10 +23,12 @@ series, which is also the order of their names:
    deletes any drafts of the thanks left in Gmail and archives the series
    if it is yours
 
-Two more are needed only now and then, since other steps do their work:
+Three more are needed only now and then, since other steps do their work:
 
 - ``audit`` checks the commits against the rules, as ``apply``, ``ci`` and
   ``publish`` do, e.g. for patches applied some other way
+- ``prs`` lists the open pull requests on GitHub and merge requests on
+  GitLab
 - ``thanks`` drafts the thanks, as ``publish`` does, e.g. for a series which
   went upstream some other way, or to draft them again
 
@@ -233,6 +235,48 @@ pushing, however the patches were applied, e.g. with ``b4 am``::
 
 It exits with 1 if any commit has a problem, so a script can stop before
 pushing.
+
+Pull and merge requests
+-----------------------
+
+Some patches come as a pull request on GitHub or a merge request on GitLab,
+rather than on the list. ``patman maint prs`` lists the open ones in the
+repos which the ``github`` and ``gitlab`` settings give, noting any which are
+on the push branch already::
+
+    $ patman maint prs
+    github.com/dgibson/dtc: 2 open pull requests
+      #43    2026-11-08  marex            libfdt: Export a node function (on main-push)
+      #206   2026-12-04  Avinesh          README: Add openSUSE instructions
+    gitlab.com/dgibson/dtc: no open merge requests
+
+It uses ``gh`` to read GitHub, so that must be logged in, and GitLab's public
+API, which needs no token.
+
+``patman maint apply --pr <num>`` applies a pull request to the push branch,
+and ``--mr <num>`` a merge request, as does a link to either. The commits are
+applied in order onto the push branch, as a rebase would, each with your
+sign-off; the last ends with the trailers which ``pr_trailers_end`` gives,
+such as a ``Link:`` to the request, which is how ``audit`` knows where the
+commits came from::
+
+    $ patman maint apply --pr 206
+    dgibson/dtc#206: README: Add openSUSE package install instructions
+       1 README: Add openSUSE package install instructions
+           + Signed-off-by: Simon Glass <sjg@chromium.org>
+       2 scripts: Install dependencies on openSUSE and SLES
+           + Link: https://github.com/dgibson/dtc/pull/206
+           + Signed-off-by: Simon Glass <sjg@chromium.org>
+
+    Checking 2 commits in us/main..main-push
+      ok   aa8fe687cb12 README: Add openSUSE package install instructions
+      ok   57f8f2d51e47 scripts: Install dependencies on openSUSE and SLES
+    2 commits applied to main-push
+
+The request is fetched from the remote for its repo, if there is one, else
+from its URL. A request which is not open is refused unless ``-f`` is given,
+as is one with a merge commit, which needs a rebase. ``-n`` and ``-R`` work as
+for a series.
 
 Thanking the submitters
 -----------------------
